@@ -80,6 +80,17 @@ class ChatbotService:
         )
 
         if data_status == DataStatus.UNAVAILABLE:
+            if intent in {
+                ChatIntent.CLINIC_INFO,
+                ChatIntent.REGISTRATION,
+                ChatIntent.MISSED_TOKEN,
+                ChatIntent.PRIORITY_RULES,
+                ChatIntent.WHEN_CALLED,
+            }:
+                return (
+                    "I'm unable to retrieve verified clinic information right now. "
+                    "Please try again shortly or contact the clinic reception for assistance."
+                )
             return (
                 "I'm unable to retrieve your live queue status right now. "
                 "Please try again shortly or contact the clinic reception for the latest update."

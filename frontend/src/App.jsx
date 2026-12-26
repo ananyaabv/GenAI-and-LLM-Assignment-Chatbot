@@ -26,10 +26,29 @@ import { createQueueSocket, QUEUE_EVENT_NAMES } from "./services/socket";
 const SESSION_KEY = "queue_cure_session";
 const NOTIF_PREF_KEY = "queue_cure_notifications";
 
+function isJwtExpired(token) {
+  if (!token) return true;
+  try {
+    const parts = token.split(".");
+    if (parts.length !== 3) return true;
+    const payload = JSON.parse(atob(parts[1].replace(/-/g, "+").replace(/_/g, "/")));
+    if (!payload.exp) return false;
+    return payload.exp * 1000 <= Date.now();
+  } catch {
+    return true;
+  }
+}
+
 function loadStoredSession() {
   try {
     const raw = localStorage.getItem(SESSION_KEY);
-    return raw ? JSON.parse(raw) : null;
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed?.access_token || isJwtExpired(parsed.access_token)) {
+      localStorage.removeItem(SESSION_KEY);
+      return null;
+    }
+    return parsed;
   } catch {
     return null;
   }
@@ -227,12 +246,29 @@ export default function App() {
       }
 
       setIsSending(true);
+      if (session?.access_token && isJwtExpired(session.access_token)) {
+        setSession(null);
+        try {
+          localStorage.removeItem(SESSION_KEY);
+        } catch {
+          // ignore
+        }
+        setToast({
+          id: Date.now(),
+          text: "Your verification session expired. Please verify your token again for live updates.",
+        });
+      }
+      const activeAccessToken =
+        session?.access_token && !isJwtExpired(session.access_token)
+          ? session.access_token
+          : null;
+
       try {
         const result = await sendChatMessage({
           message: text,
           conversationId,
           tokenId: options.tokenId || null,
-          accessToken: session?.access_token || null,
+          accessToken: activeAccessToken,
         });
 
         setConversationId(result.conversation_id);
@@ -468,7 +504,8 @@ export default function App() {
                 className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-mint px-3.5 text-[14px] font-bold text-deep-teal hover:bg-mint-soft transition-colors"
               >
                 <ShieldCheck className="h-4 w-4" aria-hidden="true" />
-                <span className="hidden xs:inline">Verify Token</span>
+                <span className="sm:hidden">Verify</span>
+                <span className="hidden sm:inline">Verify Token</span>
               </button>
             ) : (
               <span className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-mint-soft border border-mint px-3 text-[13px] font-semibold text-deep-teal">

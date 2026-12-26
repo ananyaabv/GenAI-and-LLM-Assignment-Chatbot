@@ -41,6 +41,18 @@ async function parseResponse(response) {
   return payload;
 }
 
+async function safeFetch(url, options) {
+  try {
+    return await fetch(url, options);
+  } catch {
+    const err = new Error(
+      "I'm unable to connect to the Queue Cure AI server right now. Please check your connection and try again shortly."
+    );
+    err.status = 0;
+    throw err;
+  }
+}
+
 export async function sendChatMessage({
   message,
   conversationId,
@@ -54,7 +66,7 @@ export async function sendChatMessage({
     token_id: tokenId || null,
     verification_code: verificationCode || null,
   };
-  const response = await fetch(buildUrl("/api/chat"), {
+  const response = await safeFetch(buildUrl("/api/chat"), {
     method: "POST",
     headers: buildHeaders(accessToken),
     body: JSON.stringify(body),
@@ -63,7 +75,7 @@ export async function sendChatMessage({
 }
 
 export async function verifyPatientToken({ tokenId, verificationCode }) {
-  const response = await fetch(buildUrl("/api/chat/verify-token"), {
+  const response = await safeFetch(buildUrl("/api/chat/verify-token"), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -75,14 +87,14 @@ export async function verifyPatientToken({ tokenId, verificationCode }) {
 }
 
 export async function fetchConversations(accessToken) {
-  const response = await fetch(buildUrl("/api/chat/conversations"), {
+  const response = await safeFetch(buildUrl("/api/chat/conversations"), {
     headers: buildHeaders(accessToken),
   });
   return parseResponse(response);
 }
 
 export async function fetchConversationHistory(conversationId, accessToken) {
-  const response = await fetch(
+  const response = await safeFetch(
     buildUrl(`/api/chat/history/${encodeURIComponent(conversationId)}`),
     {
       headers: buildHeaders(accessToken),
@@ -92,7 +104,7 @@ export async function fetchConversationHistory(conversationId, accessToken) {
 }
 
 export async function deleteConversation(conversationId, accessToken) {
-  const response = await fetch(
+  const response = await safeFetch(
     buildUrl(`/api/chat/history/${encodeURIComponent(conversationId)}`),
     {
       method: "DELETE",
@@ -106,7 +118,7 @@ export async function fetchTokenStatus(tokenId, accessToken, verificationCode) {
   const qs = verificationCode
     ? `?verification_code=${encodeURIComponent(verificationCode)}`
     : "";
-  const response = await fetch(
+  const response = await safeFetch(
     buildUrl(`/api/chat/token-status/${encodeURIComponent(tokenId)}${qs}`),
     {
       headers: buildHeaders(accessToken),
@@ -116,13 +128,13 @@ export async function fetchTokenStatus(tokenId, accessToken, verificationCode) {
 }
 
 export async function fetchClinicInfo(clinicId = "clinic-main") {
-  const response = await fetch(
+  const response = await safeFetch(
     buildUrl(`/api/chat/clinic-info/${encodeURIComponent(clinicId)}`)
   );
   return parseResponse(response);
 }
 
 export async function fetchHealth() {
-  const response = await fetch(buildUrl("/api/chat/health"));
+  const response = await safeFetch(buildUrl("/api/chat/health"));
   return parseResponse(response);
 }
