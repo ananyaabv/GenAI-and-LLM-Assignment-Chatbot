@@ -1,0 +1,78 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    font-size: 16px;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+    background-color: #F7F5EF;
+    color: #202C2B;
+    min-height: 100vh;
+    line-height: 1.55;
+  }
+
+  /* Clear, accessible focus indicators for keyboard navigation */
+  *:focus-visible {
+    outline: 3px solid #123B3A;
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+}
+
+/* Custom calm scrollbar */
+.qc-scroll::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+.qc-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.qc-scroll::-webkit-scrollbar-thumb {
+  background: rgba(18, 59, 58, 0.2);
+  border-radius: 999px;
+}
+
+.qc-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(18, 59, 58, 0.35);
+}
+
+/* Gentle typing indicator animation */
+@keyframes qcBounce {
+  0%, 80%, 100% {
+    transform: translateY(0);
+    opacity: 0.45;
+  }
+  40% {
+    transform: translateY(-4px);
+    opacity: 1;
+  }
+}
+
+.qc-dot {
+  animation: qcBounce 1.3s infinite ease-in-out;
+}
+
+.qc-dot:nth-child(2) {
+  animation-delay: 0.16s;
+}
+
+.qc-dot:nth-child(3) {
+  animation-delay: 0.32s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .qc-dot {
+    animation: none;
+    opacity: 0.8;
+  }
+  * {
+    scroll-behavior: auto !important;
+  }
+}
