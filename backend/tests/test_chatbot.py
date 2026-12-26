@@ -478,3 +478,73 @@ async def test_health_endpoint(client: AsyncClient):
     data = resp.json()
     assert data["database"] == "connected"
     assert data["socketio"] == "ready"
+
+
+@pytest.mark.asyncio
+async def test_follow_up_how_long_will_that_take(client: AsyncClient):
+    jwt_token = await _login(client, "GM-018", "4821")
+    first = await client.post(
+        "/api/chat",
+        json={"message": "How many people are ahead of me for GM-018?"},
+        headers={"Authorization": f"Bearer {jwt_token}"},
+    )
+    conv_id = first.json()["conversation_id"]
+    follow_up = await client.post(
+        "/api/chat",
+        json={"message": "How long will that take?", "conversation_id": conv_id},
+        headers={"Authorization": f"Bearer {jwt_token}"},
+    )
+    assert follow_up.status_code == 200
+    data = follow_up.json()
+    assert data["intent"] == "wait_time"
+    assert data["queue_data"]["token_id"] == "GM-018"
+    assert data["queue_data"]["estimated_wait_minutes"] is not None
+
+
+@pytest.mark.asyncio
+async def test_clinic_info_unavailable_copy(client: AsyncClient):
+    queue_service._settings = Settings(queue_data_source="unavailable")
+    resp = await client.post("/api/chat", json={"message": "What time does the clinic close?"})
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["data_status"] == "unavailable"
+    assert "verified clinic information" in data["response"].lower()
+
+
+@pytest.mark.asyncio
+async def test_expired_jwt_rejected_gracefully(client: AsyncClient):
+    from datetime import timedelta
+    import jwt
+    from app.config import get_settings
+
+    settings = get_settings()
+    expired = jwt.encode(
+        {
+            "sub": "patient-1001",
+            "name": "Aarav Mehta",
+            "scope": "patient_queue_read",
+            "exp": int((datetime.now(timezone.utc) - timedelta(minutes=10)).timestamp()),
+        },
+        settings.jwt_secret,
+        algorithm=settings.jwt_algorithm,
+    )
+    resp = await client.get(
+        "/api/chat/token-status/GM-018",
+        headers={"Authorization": f"Bearer {expired}"},
+    )
+    assert resp.status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_internal_queue_emit_requires_key(client: AsyncClient):
+    resp = await client.post(
+        "/api/chat/queue-events/emit",
+        json={"event_type": "queue_updated", "token_id": "GM-018", "patients_ahead": 2},
+    )
+    assert resp.status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_invalid_whitespace_message_rejected(client: AsyncClient):
+    resp = await client.post("/api/chat", json={"message": "   "})
+    assert resp.status_code == 422
